@@ -29,6 +29,7 @@ I don't have a car. Every morning and evening I book a rideshare for my commute,
 
 ## Project structure
 
+```
 farecast/
 ├── .github/workflows/ # Scheduled automation
 ├── src/
@@ -38,6 +39,7 @@ farecast/
 ├── docs/ # Live dashboard (index.html)
 ├── config.py # Routes and commute windows
 └── requirements.txt
+```
 
 ## Status
 
