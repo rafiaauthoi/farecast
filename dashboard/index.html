@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FareCast Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  body {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    background: #0f1115;
+    color: #e8e8e8;
+    max-width: 900px;
+    margin: 40px auto;
+    padding: 0 20px;
+  }
+  .header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  h1 {
+    font-size: 28px;
+    margin-bottom: 4px;
+    color: #f472b6;
+  }
+  p.subtitle {
+    color: #9a9a9a;
+    margin-top: 0;
+  }
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: #9a9a9a;
+    margin-top: 6px;
+    margin-bottom: 24px;
+  }
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 6px #4ade80;
+  }
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+  .stat-card {
+    background: #1a1d24;
+    border: 1px solid #2a2d34;
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+  .stat-label {
+    font-size: 12px;
+    color: #9a9a9a;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    margin-bottom: 6px;
+  }
+  .stat-value {
+    font-size: 26px;
+    font-weight: 600;
+    color: #f472b6;
+  }
+  .card {
+    background: #1a1d24;
+    border: 1px solid #2a2d34;
+    border-radius: 10px;
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  th, td {
+    text-align: left;
+    padding: 10px 10px;
+    font-size: 14px;
+  }
+  th {
+    color: #9a9a9a;
+    font-weight: 500;
+    border-bottom: 2px solid #2a2d34;
+  }
+  td {
+    border-bottom: 1px solid #2a2d34;
+  }
+  .band-low, .band-moderate, .band-high, .band-very-high {
+    color: #f472b6;
+    font-weight: 600;
+  }
+  .score-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .score-bar-track {
+    width: 80px;
+    height: 6px;
+    background: #2a2d34;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .score-bar-fill {
+    height: 100%;
+    background: #f472b6;
+    border-radius: 3px;
+  }
+  footer {
+    text-align: center;
+    color: #6b6b6b;
+    font-size: 12px;
+    margin-top: 30px;
+    padding-bottom: 20px;
+  }
+</style>
+</head>
+<body>
+
+<div class="header-row">
+  <div>
+    <h1>FareCast Dashboard</h1>
+    <p class="subtitle">Commute demand risk, Kalamazoo to East Lansing</p>
+  </div>
+</div>
+<div class="status">
+  <span class="status-dot"></span>
+  <span id="statusText">Loading status...</span>
+</div>
+
+<div class="stats-row">
+  <div class="stat-card">
+    <div class="stat-label">Current Score</div>
+    <div class="stat-value" id="statCurrent">--</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Average This Week</div>
+    <div class="stat-value" id="statAvg">--</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Runs Logged</div>
+    <div class="stat-value" id="statTotal">--</div>
+  </div>
+</div>
+
+<div class="card">
+  <canvas id="scoreChart" height="90"></canvas>
+</div>
+
+<div class="card">
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Window</th>
+        <th>Score</th>
+        <th>Band</th>
+        <th>Reasons</th>
+      </tr>
+    </thead>
+    <tbody id="scoreTableBody">
+      <tr><td colspan="5">Loading...</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<footer>Built with Python, Supabase, and GitHub Actions</footer>
+
+<script>
+  const SUPABASE_URL = "https://qsnkurqzduaktagcwztw.supabase.co";
+  const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFzbmt1cnF6ZHVha3RhZ2N3enR3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODUyNjExOTIsImV4cCI6MjEwMDgzNzE5Mn0.t5kGqCh_puWrejTKKWpXe6HiNUmEzi_7POTeLpbxUmE";
+
+  const client = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+  function bandClass(band) {
+    return "band-" + band.replace(" ", "-");
+  }
+
+  function timeAgo(dateString) {
+    const then = new Date(dateString);
+    const diffMs = Date.now() - then.getTime();
+    const diffMin = Math.round(diffMs / 60000);
+    if (diffMin < 1) return "just now";
+    if (diffMin < 60) return diffMin + " minute" + (diffMin === 1 ? "" : "s") + " ago";
+    const diffHr = Math.round(diffMin / 60);
+    if (diffHr < 24) return diffHr + " hour" + (diffHr === 1 ? "" : "s") + " ago";
+    const diffDay = Math.round(diffHr / 24);
+    return diffDay + " day" + (diffDay === 1 ? "" : "s") + " ago";
+  }
+
+  async function loadScores() {
+    const { data, error } = await client
+      .from("farecast_scores")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (error) {
+      document.getElementById("scoreTableBody").innerHTML =
+        "<tr><td colspan='5'>Error loading data: " + error.message + "</td></tr>";
+      document.getElementById("statusText").textContent = "Error loading data";
+      return;
+    }
+
+    if (data.length === 0) {
+      document.getElementById("scoreTableBody").innerHTML =
+        "<tr><td colspan='5'>No scores logged yet.</td></tr>";
+      document.getElementById("statusText").textContent = "No runs yet";
+      return;
+    }
+
+    document.getElementById("statusText").textContent =
+      "Last updated " + timeAgo(data[0].created_at);
+
+    document.getElementById("statCurrent").textContent = data[0].score;
+
+    const oneWeekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const thisWeek = data.filter((r) => new Date(r.created_at).getTime() >= oneWeekAgo);
+    const avg = thisWeek.length
+      ? Math.round(thisWeek.reduce((sum, r) => sum + r.score, 0) / thisWeek.length)
+      : data[0].score;
+    document.getElementById("statAvg").textContent = avg;
+
+    document.getElementById("statTotal").textContent = data.length;
+
+    const tbody = document.getElementById("scoreTableBody");
+    tbody.innerHTML = "";
+
+    data.forEach((row) => {
+      const date = new Date(row.created_at).toLocaleString();
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td>${date}</td>
+        <td>${row.window_label}</td>
+        <td>
+          <div class="score-bar-wrap">
+            <span>${row.score}</span>
+            <div class="score-bar-track">
+              <div class="score-bar-fill" style="width:${row.score}%"></div>
+            </div>
+          </div>
+        </td>
+        <td class="${bandClass(row.band)}">${row.band}</td>
+        <td>${row.reasons || "None"}</td>
+      `;
+      tbody.appendChild(tr);
+    });
+
+    const chronological = [...data].reverse();
+    const labels = chronological.map((r) => new Date(r.created_at).toLocaleDateString());
+    const scores = chronological.map((r) => r.score);
+
+    new Chart(document.getElementById("scoreChart"), {
+      type: "line",
+      data: {
+        labels: labels,
+        datasets: [{
+          label: "Risk Score",
+          data: scores,
+          borderColor: "#f472b6",
+          backgroundColor: "rgba(244, 114, 182, 0.15)",
+          fill: true,
+          tension: 0.3,
+          pointBackgroundColor: "#f472b6",
+          pointBorderColor: "#ffffff",
+        }],
+      },
+      options: {
+        scales: {
+          y: { beginAtZero: true, max: 100 },
+        },
+      },
+    });
+  }
+
+  loadScores();
+</script>
+
+</body>
+</html>
