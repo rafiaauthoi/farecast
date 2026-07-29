@@ -1,0 +1,51 @@
+name: FareCast Score Collection
+
+on:
+  schedule:
+    # Morning window: 6:00 AM Eastern is 10:00 UTC (EDT, summer)
+    - cron: "0 10 * * *"
+    # Evening window: 4:40 PM Eastern is 20:40 UTC (EDT, summer)
+    - cron: "40 20 * * *"
+  workflow_dispatch:
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run morning score
+        if: github.event.schedule == '0 10 * * *'
+        env:
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python src/scoring.py morning
+
+      - name: Run evening score
+        if: github.event.schedule == '40 20 * * *'
+        env:
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python src/scoring.py evening
+
+      - name: Run manual score (default morning)
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          OPENWEATHER_API_KEY: ${{ secrets.OPENWEATHER_API_KEY }}
+          ORS_API_KEY: ${{ secrets.ORS_API_KEY }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: python src/scoring.py morning
