@@ -2,7 +2,9 @@
 
 Automated rideshare demand risk predictor for a real daily commute between Kalamazoo and East Lansing, MI.
 
-Live dashboard: https://rafiaauthoi.github.io/farecast/
+> **Project status:** Paused. FareCast ran as an automated pipeline for the duration of my internship commute. The scheduled collection is now disabled and the database is paused, so the live dashboard no longer loads data. The code in this repo is complete and can be restored.
+
+(Unavailable) Live dashboard: https://rafiaauthoi.github.io/farecast/
 
 ## Why this exists
 
